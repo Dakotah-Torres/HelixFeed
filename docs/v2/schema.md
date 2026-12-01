@@ -140,7 +140,7 @@ updates.
 | `session_id` | `BIGINT` | From the sequence `session_id_seq`. One id per connection attempt, also stamped on every raw row from that connection. |
 | `ts_ns` | `BIGINT` | When it happened (our clock). |
 | `venue`, `channel`, `instrument` | `TEXT` | What this connection is for. |
-| `event` | `TEXT` | `connecting`, `connected`, `subscribed`, `subscribe_error`, `stale_timeout`, `disconnected`, `token_error` |
+| `event` | `TEXT` | `connecting`, `connected`, `subscribed`, `subscribe_error`, `stale_timeout`, `disconnected`, `token_error`, `poll_error` (REST) |
 | `detail` | `TEXT` | Error text, close code, URL, etc. |
 
 **Why `session_id` is on raw rows:** a new connection starts with a new book snapshot.
