@@ -4,8 +4,8 @@ The always-on daemon. Its only job is to receive every message and store it verb
 This page covers the venue-independent core in `src/collector/`. Each venue's specifics
 are in [providers/](providers/).
 
-> Status: **implemented** (stage 2). No venue is plugged in yet, so the binary exits
-> with "no feeds configured" until stage 3 adds Kraken.
+> Status: **implemented** (stage 2). Kraken is plugged in (stage 3), Coinbase is next.
+> A venue is collected only if it has a section in `helix_config.yml`.
 
 ## Who owns what
 

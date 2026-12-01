@@ -18,6 +18,8 @@ pub struct Config {
     pub database: DatabaseConfig,
     pub partitions: PartitionsConfig,
     pub helixfeed: HelixfeedConfig,
+    /// Leave the section out to not collect from Kraken.
+    pub kraken: Option<KrakenConfig>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -46,6 +48,25 @@ pub struct HelixfeedConfig {
     pub buffer_messages: usize,
 }
 
+/// docs/v2/providers/kraken.md, "Config".
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KrakenConfig {
+    pub instruments: Vec<InstrumentConfig>,
+    pub book_depth: u32,
+    pub level3_depth: u32,
+    pub stale_timeout_secs: u64,
+}
+
+/// One instrument to collect: the venue's symbol and our canonical name for it. Must
+/// match a row in the `instruments` table, which says how to convert its quantities.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InstrumentConfig {
+    pub symbol: String,
+    pub instrument: String,
+}
+
 impl Config {
     pub fn load(path: impl AsRef<Path>) -> anyhow::Result<Config> {
         let path = path.as_ref();
@@ -67,6 +88,21 @@ impl Config {
         }
         if self.helixfeed.buffer_messages == 0 {
             bail!("helixfeed.buffer_messages must be at least 1");
+        }
+        if let Some(kraken) = &self.kraken {
+            if kraken.instruments.is_empty() {
+                bail!("kraken.instruments is empty; leave out the kraken section to turn Kraken off");
+            }
+            // The only depths Kraken accepts for each channel.
+            if ![10, 25, 100, 500, 1000].contains(&kraken.book_depth) {
+                bail!("kraken.book_depth must be one of 10, 25, 100, 500, 1000");
+            }
+            if ![10, 100, 1000].contains(&kraken.level3_depth) {
+                bail!("kraken.level3_depth must be one of 10, 100, 1000");
+            }
+            if kraken.stale_timeout_secs == 0 {
+                bail!("kraken.stale_timeout_secs must be at least 1");
+            }
         }
         Ok(())
     }

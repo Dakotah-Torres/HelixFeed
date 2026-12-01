@@ -3,7 +3,9 @@
 How `helixfeed` talks to Kraken's Unified WebSocket (UWS), and how `normalize` turns each
 message into the tables in [../schema.md](../schema.md).
 
-> Status: **design draft**, branch `v2`. Facts here come from Kraken's UWS docs, checked
+> Status: **implemented** in the daemon (stage 3, `src/collector/kraken/`). The
+> `normalize` half below is still design. Live-tested 2026-12-01: all 8 pipelines
+> subscribed, level3 included. Before that it was a design draft, branch `v2`. Facts here come from Kraken's UWS docs, checked
 > against a live capture on **2026-12-01**. Where the docs and the live API disagree, the
 > live behaviour wins, and the disagreement is called out.
 
@@ -185,3 +187,18 @@ and you get `481270355`. Float parsing loses the formatting the checksum depends
 2. **No trade snapshot was sent** even with `snapshot: true` (the docs say 50 trades).
    That's harmless, since we only need trades from connect onward, but worth knowing.
 3. Choose `book_depth` / `level3_depth` after measuring one day's volume.
+4. **Volume is far above the plan (measured 2026-12-01, 40 s live, depth 100 for both,
+   BTC + ETH):**
+
+   | Pipeline | msgs/s | GB/day of payload text |
+   |---|---|---|
+   | book | ~990 | ~15.6 |
+   | level3 | ~990 | ~26.9 |
+   | ticker + trade | ~7 | ~0.1 |
+
+   On disk, a raw row costs about **381 bytes**, and the payload is **not compressed**:
+   Postgres only compresses values over about 2 KB, and these average 249 bytes. That
+   works out to about **66 GB/day** in Postgres, against the 3.5 GB/day that the disk plan
+   in [../overview.md](../overview.md) assumed. Seven days of retention wouldn't fit on
+   the internal disk. This needs a decision before go-live. A 40 s sample at one hour of
+   the day is only a first estimate.

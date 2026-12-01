@@ -92,8 +92,11 @@ per UTC day**.
 
 **Why `TEXT`, not `JSONB` like v1:** `JSONB` re-encodes the JSON. It drops whitespace and
 duplicate keys, and it reorders keys. Kraken's L2 checksum is computed from prices and
-quantities **as the exchange formatted them**, so we keep the original text. Postgres
-still compresses it automatically (lz4).
+quantities **as the exchange formatted them**, so we keep the original text.
+
+⚠️ **Measured 2026-12-01: lz4 doesn't kick in for most rows.** Postgres only compresses
+values larger than about 2 KB, and most messages are around 250 bytes. See open item 4
+in [providers/kraken.md](providers/kraken.md).
 
 **How partitions work:**
 

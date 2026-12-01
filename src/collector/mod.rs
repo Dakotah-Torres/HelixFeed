@@ -4,12 +4,14 @@
 //!   feed.rs     what a venue implements (the plug-in interface)
 //!   session.rs  one pipeline: connect, subscribe, read, reconnect
 //!   writer.rs   one per pipeline: batches rows into Postgres, never drops one
+//!   kraken/     the Kraken venue (one folder per venue)
 
 pub mod feed;
+pub mod kraken;
 pub mod session;
 pub mod writer;
 
-use crate::config::HelixfeedConfig;
+use crate::config::{Config, HelixfeedConfig};
 use chrono::{DateTime, NaiveDate};
 use feed::Provider;
 use sqlx::PgPool;
@@ -21,9 +23,13 @@ use tracing::{error, info};
 /// How long shutdown waits for writers to flush before giving up on what's left.
 const FLUSH_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Every venue the daemon collects from. Stage 3 adds Kraken here, stage 4 Coinbase.
-pub fn providers() -> Vec<Box<dyn Provider>> {
-    Vec::new()
+/// Every venue with a section in the config. Adding a venue means one more `if` here.
+pub fn providers(config: &Config) -> anyhow::Result<Vec<Box<dyn Provider>>> {
+    let mut providers: Vec<Box<dyn Provider>> = Vec::new();
+    if let Some(kraken) = &config.kraken {
+        providers.push(Box::new(kraken::Kraken::new(kraken.clone())?));
+    }
+    Ok(providers)
 }
 
 /// Starts a pipeline and a writer for every feed, then runs until `stop` resolves
