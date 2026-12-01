@@ -17,6 +17,7 @@ pub const DB_PASSWORD_ENV: &str = "HELIX_DB_PASSWORD";
 pub struct Config {
     pub database: DatabaseConfig,
     pub partitions: PartitionsConfig,
+    pub helixfeed: HelixfeedConfig,
 }
 
 #[derive(Debug, Deserialize)]
@@ -37,6 +38,14 @@ pub struct PartitionsConfig {
     pub raw_retention_days: u32,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HelixfeedConfig {
+    /// Messages each pipeline holds in memory while Postgres is slow or down. When it's
+    /// full, the pipeline stops reading its socket until the writer catches up.
+    pub buffer_messages: usize,
+}
+
 impl Config {
     pub fn load(path: impl AsRef<Path>) -> anyhow::Result<Config> {
         let path = path.as_ref();
@@ -55,6 +64,9 @@ impl Config {
         }
         if self.partitions.days_ahead == 0 {
             bail!("partitions.days_ahead must be at least 1, or tomorrow's rows land in the default partition");
+        }
+        if self.helixfeed.buffer_messages == 0 {
+            bail!("helixfeed.buffer_messages must be at least 1");
         }
         Ok(())
     }

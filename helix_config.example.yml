@@ -11,3 +11,6 @@ database:
 partitions:
   days_ahead: 3         # create partitions for today + this many days
   raw_retention_days: 7 # keep finished raw days this long before dropping
+
+helixfeed:
+  buffer_messages: 100000  # per pipeline, held in memory while Postgres is slow or down
