@@ -4,7 +4,7 @@
 
 use super::feed::{Ack, WsFeed};
 use super::writer::{EventRow, RawRow, Row, SessionEvent};
-use super::{now_ns, Backoff};
+use super::{next_session_id, now_ns, Backoff};
 use anyhow::Context;
 use futures_util::{SinkExt, StreamExt};
 use sqlx::PgPool;
@@ -230,32 +230,6 @@ impl Pipe {
                 self.tx.send(row).await.context("writer is gone")
             }
             Err(mpsc::error::TrySendError::Closed(_)) => anyhow::bail!("writer is gone"),
-        }
-    }
-}
-
-/// One id per connection attempt. Retries while Postgres is down: without an id there's
-/// nothing to stamp on the rows. Returns `None` if shutdown is requested meanwhile.
-async fn next_session_id(
-    pool: &PgPool,
-    name: &str,
-    shutdown: &mut watch::Receiver<bool>,
-) -> Option<i64> {
-    let mut backoff = Backoff::new();
-    loop {
-        match sqlx::query_scalar::<_, i64>("SELECT nextval('session_id_seq')")
-            .fetch_one(pool)
-            .await
-        {
-            Ok(id) => return Some(id),
-            Err(e) => {
-                let wait = backoff.wait();
-                error!("{name}: can't get a session id, retrying in {wait:?}: {e}");
-                tokio::select! {
-                    _ = tokio::time::sleep(wait) => {}
-                    _ = shutdown.changed() => return None,
-                }
-            }
         }
     }
 }

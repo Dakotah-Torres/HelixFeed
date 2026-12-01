@@ -20,6 +20,8 @@ pub struct Config {
     pub helixfeed: HelixfeedConfig,
     /// Leave the section out to not collect from Kraken.
     pub kraken: Option<KrakenConfig>,
+    /// Leave the section out to not collect from Coinbase.
+    pub coinbase: Option<CoinbaseConfig>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -55,6 +57,16 @@ pub struct KrakenConfig {
     pub instruments: Vec<InstrumentConfig>,
     pub book_depth: u32,
     pub level3_depth: u32,
+    pub stale_timeout_secs: u64,
+}
+
+/// docs/v2/providers/coinbase.md, "Config".
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CoinbaseConfig {
+    pub instruments: Vec<InstrumentConfig>,
+    /// How often to poll the REST product endpoint for funding and open interest.
+    pub rest_poll_secs: u64,
     pub stale_timeout_secs: u64,
 }
 
@@ -102,6 +114,14 @@ impl Config {
             }
             if kraken.stale_timeout_secs == 0 {
                 bail!("kraken.stale_timeout_secs must be at least 1");
+            }
+        }
+        if let Some(coinbase) = &self.coinbase {
+            if coinbase.instruments.is_empty() {
+                bail!("coinbase.instruments is empty; leave out the coinbase section to turn Coinbase off");
+            }
+            if coinbase.rest_poll_secs == 0 || coinbase.stale_timeout_secs == 0 {
+                bail!("coinbase.rest_poll_secs and coinbase.stale_timeout_secs must be at least 1");
             }
         }
         Ok(())

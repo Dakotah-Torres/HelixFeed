@@ -19,7 +19,10 @@ async fn main() -> anyhow::Result<()> {
 
     let config = Config::load(CONFIG_FILE)?;
     let providers = collector::providers(&config)?;
-    let feeds: usize = providers.iter().map(|p| p.ws_feeds().len()).sum();
+    let feeds: usize = providers
+        .iter()
+        .map(|p| p.ws_feeds().len() + p.rest_feeds().len())
+        .sum();
     // One connection per writer, plus a couple for session ids.
     let pool = db::connect(&config.database, "helixfeed", feeds as u32 + 2).await?;
 

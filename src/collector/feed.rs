@@ -1,5 +1,5 @@
 //! What a venue plugs into the collector. A venue module (Kraken, Coinbase) implements
-//! `Provider` and `WsFeed`; everything else (sessions, reconnects, storage) is the core's
+//! `Provider`, `WsFeed` and, if it polls, `RestFeed`; everything else (sessions, reconnects, storage) is the core's
 //! job and never changes when a venue is added. docs/v2/collector.md has the picture.
 
 use async_trait::async_trait;
@@ -14,6 +14,11 @@ pub trait Provider: Send + Sync {
     /// Every pipeline this venue wants, one per (channel, instrument).
     /// Each one gets its own connection, session ids and writer.
     fn ws_feeds(&self) -> Vec<Box<dyn WsFeed>>;
+
+    /// Every REST poller this venue wants, one per (endpoint, instrument).
+    fn rest_feeds(&self) -> Vec<Box<dyn RestFeed>> {
+        Vec::new()
+    }
 }
 
 /// One WebSocket pipeline: one connection, one channel, one instrument.
@@ -59,4 +64,31 @@ pub enum Ack {
     Subscribed,
     /// The venue said no. The text goes to `session_events.detail`.
     Rejected(String),
+}
+
+/// One REST poller: one endpoint, one instrument, called on a fixed interval.
+#[async_trait]
+pub trait RestFeed: Send + Sync {
+    fn venue(&self) -> &'static str;
+
+    /// What to call the responses in `raw_messages.channel`, e.g. `product`.
+    fn channel(&self) -> &str;
+
+    /// Canonical name, e.g. `BTC-PERP`.
+    fn instrument(&self) -> &str;
+
+    /// For logs and `session_events`.
+    fn url(&self) -> &str;
+
+    fn interval(&self) -> Duration;
+
+    /// One request. `Err` means no response at all (network, timeout). Any response,
+    /// an HTTP error included, comes back as `Ok` so its body still goes to raw.
+    async fn poll(&self) -> anyhow::Result<Response>;
+}
+
+#[derive(Debug)]
+pub struct Response {
+    pub status: u16,
+    pub body: String,
 }

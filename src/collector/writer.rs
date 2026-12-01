@@ -54,6 +54,7 @@ pub enum SessionEvent {
     StaleTimeout,
     Disconnected,
     TokenError,
+    PollError,
 }
 
 impl SessionEvent {
@@ -66,6 +67,7 @@ impl SessionEvent {
             SessionEvent::StaleTimeout => "stale_timeout",
             SessionEvent::Disconnected => "disconnected",
             SessionEvent::TokenError => "token_error",
+            SessionEvent::PollError => "poll_error",
         }
     }
 }

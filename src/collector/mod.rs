@@ -2,12 +2,16 @@
 //! docs/v2/collector.md has the diagrams.
 //!
 //!   feed.rs     what a venue implements (the plug-in interface)
-//!   session.rs  one pipeline: connect, subscribe, read, reconnect
+//!   session.rs  one WebSocket pipeline: connect, subscribe, read, reconnect
+//!   poll.rs     one REST pipeline: call an endpoint on a fixed interval
 //!   writer.rs   one per pipeline: batches rows into Postgres, never drops one
 //!   kraken/     the Kraken venue (one folder per venue)
+//!   coinbase/   the Coinbase venue
 
+pub mod coinbase;
 pub mod feed;
 pub mod kraken;
+pub mod poll;
 pub mod session;
 pub mod writer;
 
@@ -28,6 +32,9 @@ pub fn providers(config: &Config) -> anyhow::Result<Vec<Box<dyn Provider>>> {
     let mut providers: Vec<Box<dyn Provider>> = Vec::new();
     if let Some(kraken) = &config.kraken {
         providers.push(Box::new(kraken::Kraken::new(kraken.clone())?));
+    }
+    if let Some(coinbase) = &config.coinbase {
+        providers.push(Box::new(coinbase::Coinbase::new(coinbase.clone())?));
     }
     Ok(providers)
 }
@@ -51,6 +58,13 @@ pub async fn run(
             let (tx, rx) = mpsc::channel(config.buffer_messages);
             writers.spawn(writer::run(pool.clone(), rx, name.clone()));
             pipelines.spawn(session::run(feed, pool.clone(), tx, shutdown_rx.clone()));
+            info!("{name}: started");
+        }
+        for feed in provider.rest_feeds() {
+            let name = format!("{}/{}/{}", feed.venue(), feed.channel(), feed.instrument());
+            let (tx, rx) = mpsc::channel(config.buffer_messages);
+            writers.spawn(writer::run(pool.clone(), rx, name.clone()));
+            pipelines.spawn(poll::run(feed, pool.clone(), tx, shutdown_rx.clone()));
             info!("{name}: started");
         }
     }
@@ -93,6 +107,32 @@ pub async fn run(
     match died {
         Some(e) => Err(e),
         None => Ok(()),
+    }
+}
+
+/// One id per connection attempt (or poller start). Retries while Postgres is down: without an id there's
+/// nothing to stamp on the rows. Returns `None` if shutdown is requested meanwhile.
+pub(crate) async fn next_session_id(
+    pool: &PgPool,
+    name: &str,
+    shutdown: &mut watch::Receiver<bool>,
+) -> Option<i64> {
+    let mut backoff = Backoff::new();
+    loop {
+        match sqlx::query_scalar::<_, i64>("SELECT nextval('session_id_seq')")
+            .fetch_one(pool)
+            .await
+        {
+            Ok(id) => return Some(id),
+            Err(e) => {
+                let wait = backoff.wait();
+                error!("{name}: can't get a session id, retrying in {wait:?}: {e}");
+                tokio::select! {
+                    _ = tokio::time::sleep(wait) => {}
+                    _ = shutdown.changed() => return None,
+                }
+            }
+        }
     }
 }
 

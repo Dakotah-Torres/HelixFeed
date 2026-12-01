@@ -5,8 +5,10 @@ WebSocket and REST API, and how `normalize` turns that into the tables in
 [../schema.md](../schema.md). Coinbase is the **out-of-sample validation** venue: trades,
 L2 book and funding, with no L3.
 
-> Status: **design draft**, branch `v2`. Facts here come from Coinbase's docs and AsyncAPI
-> spec, checked against a live capture and REST calls on **2026-12-01**.
+> Status: **implemented** in the daemon (stage 4, `src/collector/coinbase/`). The
+> `normalize` half below is still design. Facts here come from Coinbase's docs and AsyncAPI
+> spec, checked against a live capture and REST calls on **2026-12-01**. Live-tested in
+> the daemon the same day: all 6 pipelines subscribed, with no `sequence_num` jumps.
 
 ## Endpoints
 
@@ -58,6 +60,18 @@ sequenceDiagram
 (`NOPE-NOPE`) got no error message at all. Coinbase just leaves it out of the
 `subscriptions` reply. So the daemon checks that reply, and if our product isn't listed,
 it writes `subscribe_error`.
+
+**One `subscriptions` reply per subscribe, in order** (verified live 2026-12-01). The
+pipeline subscribes to **its channel first, then `heartbeats`**, so:
+
+| Reply | Good product | Bad product |
+|---|---|---|
+| 1st: the verdict | `{"level2":["BIP-20DEC30-CDE"]}` | `{}` |
+| 2nd: skipped | `{"heartbeats":["heartbeats"],"level2":[…]}` | `{"heartbeats":["heartbeats"]}` |
+
+The 2nd reply always lists `heartbeats`, which is how the daemon tells it apart without
+keeping any state. With `heartbeats` sent first, the 1st reply would list only
+heartbeats, and a good subscription would look like a failure.
 
 ## REST funding poller
 

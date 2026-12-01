@@ -24,3 +24,11 @@ kraken:
   book_depth: 100        # 10, 25, 100, 500 or 1000
   level3_depth: 100      # 10, 100 or 1000
   stale_timeout_secs: 10 # Kraken heartbeats about once a second
+
+# docs/v2/providers/coinbase.md. No API key needed.
+coinbase:
+  instruments:
+    - { symbol: BIP-20DEC30-CDE, instrument: BTC-PERP }
+    - { symbol: ETP-20DEC30-CDE, instrument: ETH-PERP }
+  rest_poll_secs: 60     # funding, open interest, index price
+  stale_timeout_secs: 10 # heartbeats arrive about once a second

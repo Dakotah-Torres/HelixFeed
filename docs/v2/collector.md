@@ -4,15 +4,16 @@ The always-on daemon. Its only job is to receive every message and store it verb
 This page covers the venue-independent core in `src/collector/`. Each venue's specifics
 are in [providers/](providers/).
 
-> Status: **implemented** (stage 2). Kraken is plugged in (stage 3), Coinbase is next.
-> A venue is collected only if it has a section in `helix_config.yml`.
+> Status: **implemented** (stages 2–4). Kraken and Coinbase are plugged in. A venue is
+> collected only if it has a section in `helix_config.yml`.
 
 ## Who owns what
 
 | File | Only job |
 |---|---|
-| `collector/feed.rs` | The plug-in interface: `Provider` (one per venue) and `WsFeed` (one per pipeline). |
-| `collector/session.rs` | One pipeline: connect, subscribe, read frames, reconnect. |
+| `collector/feed.rs` | The plug-in interface: `Provider` (one per venue), `WsFeed` and `RestFeed` (one per pipeline). |
+| `collector/session.rs` | One WebSocket pipeline: connect, subscribe, read frames, reconnect. |
+| `collector/poll.rs` | One REST pipeline: call an endpoint every `interval` and store the body. |
 | `collector/writer.rs` | One per pipeline: batch rows into Postgres and never drop one. |
 | `collector/mod.rs` | Start every pipeline and writer, and shut them down in the right order. |
 | `bin/helixfeed.rs` | Config, logging, signals. |
@@ -137,8 +138,13 @@ Stale timeouts and instruments are per venue, in each venue's section (stage 3 a
   heartbeat stream.
 - Shutdown flushes every writer.
 
-## Not in this stage
+## REST pollers
 
-- **The REST poller** (Coinbase funding, `source = rest`, `poll_error`) lands with stage 4,
-  together with the HTTP client it needs.
-- The venues themselves: Kraken in stage 3, Coinbase in stage 4.
+A `RestFeed` is a pipeline too: its own writer, and `source = rest` on every row.
+
+- **One session per poller run**, since there's no connection to lose. It starts with
+  `connected` (detail: URL and interval) and ends with `disconnected` (`shutdown`).
+- **Every response body goes to raw**, HTTP errors included. A non-2xx status, or no
+  response at all, also writes `poll_error`.
+- The first poll runs at startup. If a poll is slow, the next one waits a full interval
+  rather than firing twice to catch up.
