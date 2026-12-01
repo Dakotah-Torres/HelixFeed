@@ -139,7 +139,7 @@ updates.
 |---|---|---|
 | `session_id` | `BIGINT` | From the sequence `session_id_seq`. One id per connection attempt, also stamped on every raw row from that connection. |
 | `ts_ns` | `BIGINT` | When it happened (our clock). |
-| `venue`, `channel`, `instrument` | `TEXT` | What this connection is for. |
+| `venue`, `source`, `channel`, `instrument` | `TEXT` | What this connection is for. `source` is `ws` or `rest`. |
 | `event` | `TEXT` | `connecting`, `connected`, `subscribed`, `subscribe_error`, `stale_timeout`, `disconnected`, `token_error`, `poll_error` (REST) |
 | `detail` | `TEXT` | Error text, close code, URL, etc. |
 

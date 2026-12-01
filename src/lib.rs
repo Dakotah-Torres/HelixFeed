@@ -1,9 +1,6 @@
-pub mod data_feeds;
-pub mod db;
+//! HelixFeed v2. One binary per job (see `src/bin/`), each backed by one module here.
+//! Only `config` and `db` are shared between programs. docs/v2/overview.md has the map.
+
 pub mod config;
-pub mod runners;
-pub mod logging;
-pub mod metrics;
-pub mod normalizer;
-pub mod archive;
-pub mod health;
+pub mod db;
+pub mod partitions;

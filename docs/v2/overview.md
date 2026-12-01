@@ -50,6 +50,7 @@ something breaks, the table below tells you which program to look at.
 | `archive` | daily | Export a closed raw day to zstd Parquet and upload all finished files to R2. | raw day, Parquet | R2 |
 | `partitions` | daily | Create upcoming raw day partitions. Drop a day only after it's archived **and** normalized. | day status | Postgres partitions |
 | `rebuild` | manual | Re-run `normalize` / `derive` for a past day from the R2 raw export. | R2 | normalized + research Parquet |
+| `migrate` | manual, before a deploy | Apply new schema migrations. No other program changes the schema. | `migrations/` | Postgres schema |
 | `health` | hourly | Check and alert. Warn when a disk passes 70% or a day has waited more than 2 days to be dropped. | `day_status`, disk usage | alerts |
 
 **Why `derive` is separate from `normalize`:** a bug in a bar or snapshot calculation can

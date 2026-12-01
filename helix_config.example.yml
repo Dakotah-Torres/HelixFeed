@@ -1,43 +1,13 @@
-providers:
-  - provider: kraken
-    reconnect_delay_secs: 10
-    max_reconnect_attempts: 5
-    symbol_feeds:
-      - markets: crypto
-        symbol: "BTC/USD"
-        feed_type: trades
-      - markets: crypto
-        symbol: "BTC/USD"
-        feed_type: book
-      - markets: crypto
-        symbol: "BTC/USD"
-        feed_type: orders
-      - markets: crypto
-        symbol: "ETC/USD"
-        feed_type: trades
-      - markets: crypto
-        symbol: "ETC/USD"
-        feed_type: book
-      - markets: crypto
-        symbol: "ETC/USD"
-        feed_type: orders
+# HelixFeed v2 config. Copy to helix_config.yml in the working directory of each program.
+# Secrets go in the environment, never here:
+#   HELIX_DB_PASSWORD   password for database.user
 
-database_conf:
-  postgres_config:
-    host: localhost
-    port: "5433"
-    database: helixfeed_dev
-    user: "CHANGE_ME"
-    password: "CHANGE_ME"
-  r2:
-    bucket: "CHANGE_ME"
-    endpoint: "https://<your-cloudflare-account-id>.r2.cloudflarestorage.com/"
-    upload_schedule: "hourly"
-    max_upload_attempts: 5
+database:
+  host: localhost
+  port: 5434            # the v2 cluster (docs/v2/overview.md, "Disks")
+  name: helixfeed_v2
+  user: helixfeed
 
-log_config:
-  feed_log_location: "logs/kraken.log"
-  system_log_location: "logs/system.log"
-
-buffer_capacity: 100
-buffer_swap_trigger: 0.8
+partitions:
+  days_ahead: 3         # create partitions for today + this many days
+  raw_retention_days: 7 # keep finished raw days this long before dropping
