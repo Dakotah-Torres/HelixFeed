@@ -169,19 +169,26 @@ Each of these is a real v1 problem, and the v2 design fixes it on purpose.
 
 These get settled one at a time, in this order:
 
-1. ~~**Raw retention**~~ **Decided:** a raw day stays in Postgres for **7 days** after it's
-   archived and normalized (about 25 GB at v1's rate). It's a config value,
+1. ~~**Raw retention**~~ **Decided (changed 2026-12-01):** a raw day stays in Postgres for
+   **1 day** after it's archived and normalized. Postgres only ever holds today plus
+   yesterday. Everything older lives as zstd Parquet (the `archive` export, plus the
+   normalized and research layers), and research reads the Parquet. It's a config value,
    `raw_retention_days`, read by `partitions`. Older days are re-run from the R2 export.
+   *Why it changed:* the first live run measured about 66 GB/day in Postgres, not the
+   3.5 GB/day from v1 (see open item 4 in [providers/kraken.md](providers/kraken.md)).
+   At that rate, 7 days would need about 460 GB.
 2. ~~**Disks**~~ **Decided:**
    - **v2 Postgres** runs as its own cluster (`v2`, port 5434) on the **internal SATA
-     disk**. That disk carries the live path, so it gets the most reliable disk. Retention
-     keeps it at a fixed size of about 25–30 GB.
+     disk**. That disk carries the live path, so it gets the most reliable disk. With
+     1-day retention it peaks at about **2 days of raw, around 130 GB**, just before
+     `partitions` drops the older day. That's about 65% of the 204 GB free.
    - **Parquet** goes on the external P310 (`/mnt/helix_data`). Only batch jobs write
      there, and a failed batch is re-run.
    - **The one way the internal disk fills** is a stuck batch job blocking drops, so
-     `health` alerts on it.
-   - Sizes are based on v1's rate of about 3.5 GB of raw per day. Re-check after v2's
-     first week.
+     `health` alerts on it. At 66 GB/day, one stuck day takes the disk to about 97%,
+     so that alert matters.
+   - Sizes come from a single 40 s sample (Kraken only, depth 100). Re-check after
+     v2's first full day, and again once Coinbase is added.
 3. ~~**Provider dispatch**~~ **Carried over from v1:** dynamic dispatch with `async-trait`
    (`Vec<Box<dyn Provider>>`), because new venues get added whenever they're needed, with
    no fixed plan. See [../provider-pattern.md](../provider-pattern.md).

@@ -200,5 +200,6 @@ and you get `481270355`. Float parsing loses the formatting the checksum depends
    Postgres only compresses values over about 2 KB, and these average 249 bytes. That
    works out to about **66 GB/day** in Postgres, against the 3.5 GB/day that the disk plan
    in [../overview.md](../overview.md) assumed. Seven days of retention wouldn't fit on
-   the internal disk. This needs a decision before go-live. A 40 s sample at one hour of
-   the day is only a first estimate.
+   the internal disk. A 40 s sample at one hour of the day is only a first estimate.
+   **Decided 2026-12-01:** raw retention drops to 1 day, and older data lives only as
+   Parquet (overview.md, open decision 1). Depth stays at 100.
