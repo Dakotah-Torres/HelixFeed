@@ -1,0 +1,20 @@
+# HelixFeed v2 collector. Install: docs/v2/go-live.md
+[Unit]
+Description=HelixFeed v2 collector (Kraken + Coinbase futures)
+After=network-online.target postgresql@17-v2.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dakotah
+WorkingDirectory=/home/dakotah/helixfeed-v2
+EnvironmentFile=/home/dakotah/secrets/helixfeed-v2.env
+ExecStart=/home/dakotah/helixfeed-v2/target/release/helixfeed
+# SIGTERM makes it close sockets and flush every writer; give that time to finish.
+KillSignal=SIGTERM
+TimeoutStopSec=45
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
