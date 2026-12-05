@@ -36,11 +36,11 @@ pg_lsclusters
 
 ## 3. Create the user and database
 
-Pick a new password for the `helixfeed` role. You'll put the same one in the env file in
-step 4.
+`--pwprompt` asks for a new password for the `helixfeed` role, so it never lands in your
+shell history. You'll put the same one in the env file in step 4.
 
 ```bash
-sudo -u postgres psql -p 5434 -c "CREATE ROLE helixfeed LOGIN PASSWORD 'choose-one'"
+sudo -u postgres createuser -p 5434 --pwprompt helixfeed
 sudo -u postgres createdb -p 5434 -O helixfeed helixfeed_v2
 ```
 
