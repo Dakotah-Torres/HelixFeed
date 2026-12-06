@@ -14,6 +14,7 @@ partitions:
 
 helixfeed:
   buffer_messages: 100000  # per pipeline, held in memory while Postgres is slow or down
+  metrics_listen: 127.0.0.1:9400  # /metrics for Prometheus; "" turns it off (docs/v2/monitoring.md)
 
 # Leave a venue's section out to not collect from it. docs/v2/providers/kraken.md
 # Needs KRAKEN_API_KEY and KRAKEN_API_PRIVATE_KEY in the environment (level3 token).

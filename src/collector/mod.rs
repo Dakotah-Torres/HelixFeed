@@ -5,12 +5,14 @@
 //!   session.rs  one WebSocket pipeline: connect, subscribe, read, reconnect
 //!   poll.rs     one REST pipeline: call an endpoint on a fixed interval
 //!   writer.rs   one per pipeline: batches rows into Postgres, never drops one
+//!   metrics.rs  live counters for Prometheus, and the /metrics listener
 //!   kraken/     the Kraken venue (one folder per venue)
 //!   coinbase/   the Coinbase venue
 
 pub mod coinbase;
 pub mod feed;
 pub mod kraken;
+pub mod metrics;
 pub mod poll;
 pub mod session;
 pub mod writer;

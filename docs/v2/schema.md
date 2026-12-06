@@ -126,7 +126,7 @@ CREATE TABLE raw_messages_default PARTITION OF raw_messages DEFAULT;
 - A query with `WHERE day = '2026-12-01'` reads **only that day's partition**. This is
   called *partition pruning*, and you'll see it in `EXPLAIN`.
 - `partitions` creates the next 3 days ahead of time. If it ever falls behind, rows land
-  in `raw_messages_default` instead of failing, and `health` alerts if that partition is
+  in `raw_messages_default` instead of failing, and a Grafana alert fires if that partition is
   ever non-empty.
 - When a day is finished, `partitions` runs `DROP TABLE raw_messages_20261201`. The space
   comes back immediately.

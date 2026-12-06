@@ -3,6 +3,7 @@
 //! replay what we missed. Every connection attempt is one session with its own id.
 
 use super::feed::{Ack, WsFeed};
+use super::metrics::PipelineMetrics;
 use super::writer::{EventRow, RawRow, Row, SessionEvent};
 use super::{next_session_id, now_ns, Backoff};
 use anyhow::Context;
@@ -31,6 +32,7 @@ pub async fn run(
 ) -> anyhow::Result<()> {
     let name = format!("{}/{}/{}", feed.venue(), feed.channel(), feed.instrument());
     let pipe = Pipe {
+        metrics: PipelineMetrics::new(feed.venue(), feed.channel(), feed.instrument()),
         feed,
         tx,
         name,
@@ -92,6 +94,7 @@ struct Pipe {
     name: String,
     /// True while the write buffer is full, so that's logged once, not once per message.
     paused: AtomicBool,
+    metrics: PipelineMetrics,
 }
 
 impl Pipe {
@@ -179,6 +182,7 @@ impl Pipe {
                 },
             };
 
+            self.metrics.message(text.len(), recv_ns);
             let label = feed.classify(&text);
             let rejected = match &label.ack {
                 Some(Ack::Subscribed) => {

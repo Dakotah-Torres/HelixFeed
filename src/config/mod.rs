@@ -48,6 +48,13 @@ pub struct HelixfeedConfig {
     /// Messages each pipeline holds in memory while Postgres is slow or down. When it's
     /// full, the pipeline stops reading its socket until the writer catches up.
     pub buffer_messages: usize,
+    /// Where `/metrics` is served for Prometheus. `""` turns it off. docs/v2/monitoring.md
+    #[serde(default = "default_metrics_listen")]
+    pub metrics_listen: String,
+}
+
+fn default_metrics_listen() -> String {
+    "127.0.0.1:9400".to_string()
 }
 
 /// docs/v2/providers/kraken.md, "Config".

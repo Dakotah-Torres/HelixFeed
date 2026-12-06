@@ -18,6 +18,7 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let config = Config::load(CONFIG_FILE)?;
+    collector::metrics::install(&config.helixfeed.metrics_listen);
     let providers = collector::providers(&config)?;
     let feeds: usize = providers
         .iter()

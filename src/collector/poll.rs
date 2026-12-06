@@ -4,6 +4,7 @@
 //! on schedule.
 
 use super::feed::RestFeed;
+use super::metrics::PipelineMetrics;
 use super::writer::{EventRow, RawRow, Row, SessionEvent};
 use super::{next_session_id, now_ns};
 use anyhow::Context;
@@ -22,6 +23,7 @@ pub async fn run(
 ) -> anyhow::Result<()> {
     let poller = Poller {
         name: format!("{}/{}/{}", feed.venue(), feed.channel(), feed.instrument()),
+        metrics: PipelineMetrics::new(feed.venue(), feed.channel(), feed.instrument()),
         feed,
         tx,
     };
@@ -56,6 +58,7 @@ pub async fn run(
 
         match result {
             Ok(response) => {
+                poller.metrics.message(response.body.len(), recv_ns);
                 // Stored even when it's an HTTP error: the error body is evidence too.
                 poller
                     .send(Row::Raw(RawRow {
@@ -101,6 +104,7 @@ struct Poller {
     tx: mpsc::Sender<Row>,
     /// `venue/channel/instrument`, used in every log line.
     name: String,
+    metrics: PipelineMetrics,
 }
 
 impl Poller {

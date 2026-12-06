@@ -6,7 +6,7 @@ program does which job, how data moves, and the storage layers. Later pages go i
 detailed schema, each provider, and the integrity checks.
 
 > Status: the collector (`helixfeed`, `migrate`, `partitions`) is **live on quant-node since
-> 2026-12-06**. `normalize`, `derive`, `archive` and `health` are still designs.
+> 2026-12-06**. `normalize`, `derive`, `archive` and monitoring are still designs.
 
 ## Why futures, why two venues
 
@@ -52,7 +52,7 @@ something breaks, the table below tells you which program to look at.
 | `partitions` | daily | Create upcoming raw day partitions. Drop a day only after it's archived **and** normalized. | day status | Postgres partitions |
 | `rebuild` | manual | Re-run `normalize` / `derive` for a past day from the R2 raw export. | R2 | normalized + research Parquet |
 | `migrate` | manual, before a deploy | Apply new schema migrations. No other program changes the schema. | `migrations/` | Postgres schema |
-| `health` | hourly | Check and alert. Warn when a disk passes 70% or a day has waited more than 2 days to be dropped. | `day_status`, disk usage | alerts |
+| monitoring | always on | Show health and alert. Not our code: Prometheus, exporters and Grafana. See [monitoring.md](monitoring.md). | `helixfeed` `/metrics`, exporters, small Postgres tables | dashboards, alerts |
 
 **Why `derive` is separate from `normalize`:** a bug in a bar or snapshot calculation can
 never damage the event tables. You fix it and re-run `derive` alone.
@@ -186,7 +186,7 @@ These get settled one at a time, in this order:
    - **Parquet** goes on the external P310 (`/mnt/helix_data`). Only batch jobs write
      there, and a failed batch is re-run.
    - **The one way the internal disk fills** is a stuck batch job blocking drops, so
-     `health` alerts on it. At 66 GB/day, one stuck day takes the disk to about 97%,
+     the disk alerts in [monitoring.md](monitoring.md) watch for it. At 66 GB/day, one stuck day takes the disk to about 97%,
      so that alert matters.
    - Sizes come from a single 40 s sample (Kraken only, depth 100). Re-check after
      v2's first full day, and again once Coinbase is added.
