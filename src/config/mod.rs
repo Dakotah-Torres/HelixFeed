@@ -103,7 +103,9 @@ impl Config {
         }
         if let Some(kraken) = &self.kraken {
             if kraken.instruments.is_empty() {
-                bail!("kraken.instruments is empty; leave out the kraken section to turn Kraken off");
+                bail!(
+                    "kraken.instruments is empty; leave out the kraken section to turn Kraken off"
+                );
             }
             // The only depths Kraken accepts for each channel.
             if ![10, 25, 100, 500, 1000].contains(&kraken.book_depth) {

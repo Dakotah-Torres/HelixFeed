@@ -3,7 +3,8 @@
 Every table and every Parquet column in v2, which program writes it, and why it's shaped
 the way it is. Read [overview.md](overview.md) first for the programs and layers.
 
-> Status: **design draft**, branch `v2`. Nothing on this page is implemented yet.
+> Status: the Postgres tables are **live** (stages 1–4). The Parquet datasets are still a
+> design. For connecting, join keys and payload fields, see [data-reference.md](data-reference.md).
 
 ## Conventions
 

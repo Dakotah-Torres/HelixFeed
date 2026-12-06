@@ -21,7 +21,9 @@ async fn main() -> anyhow::Result<()> {
         match arg.as_str() {
             "--dry-run" => dry_run = true,
             "--today" => {
-                let value = args.next().context("--today needs a date, like 2026-12-10")?;
+                let value = args
+                    .next()
+                    .context("--today needs a date, like 2026-12-10")?;
                 today = NaiveDate::parse_from_str(&value, "%Y-%m-%d")
                     .with_context(|| format!("--today {value} isn't a YYYY-MM-DD date"))?;
             }

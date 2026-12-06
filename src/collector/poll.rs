@@ -28,9 +28,15 @@ pub async fn run(
     let Some(session_id) = next_session_id(&pool, &poller.name, &mut shutdown).await else {
         return Ok(());
     };
-    let detail = format!("polling {} every {:?}", poller.feed.url(), poller.feed.interval());
+    let detail = format!(
+        "polling {} every {:?}",
+        poller.feed.url(),
+        poller.feed.interval()
+    );
     info!("{}: session {session_id} {detail}", poller.name);
-    poller.event(session_id, SessionEvent::Connected, Some(detail)).await?;
+    poller
+        .event(session_id, SessionEvent::Connected, Some(detail))
+        .await?;
 
     // The first tick fires immediately. If a poll runs long, the next one waits a full
     // interval instead of firing twice to catch up.
@@ -65,17 +71,27 @@ pub async fn run(
                 if !(200..300).contains(&response.status) {
                     let detail = format!("HTTP {}", response.status);
                     warn!("{}: poll failed: {detail}", poller.name);
-                    poller.event(session_id, SessionEvent::PollError, Some(detail)).await?;
+                    poller
+                        .event(session_id, SessionEvent::PollError, Some(detail))
+                        .await?;
                 }
             }
             Err(e) => {
                 warn!("{}: poll failed: {e:#}", poller.name);
-                poller.event(session_id, SessionEvent::PollError, Some(format!("{e:#}"))).await?;
+                poller
+                    .event(session_id, SessionEvent::PollError, Some(format!("{e:#}")))
+                    .await?;
             }
         }
     }
 
-    poller.event(session_id, SessionEvent::Disconnected, Some("shutdown".to_string())).await?;
+    poller
+        .event(
+            session_id,
+            SessionEvent::Disconnected,
+            Some("shutdown".to_string()),
+        )
+        .await?;
     info!("{}: stopped", poller.name);
     Ok(())
 }

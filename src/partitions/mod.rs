@@ -45,9 +45,17 @@ pub fn days_to_create(today: NaiveDate, days_ahead: u32, existing: &[NaiveDate])
 
 /// Existing days older than the retention window: with 7 days, on 2026-12-10 that's
 /// 2026-12-02 and earlier (2026-12-02 closed on 12-03, a full 7 days ago).
-pub fn past_retention(today: NaiveDate, retention_days: u32, existing: &[NaiveDate]) -> Vec<NaiveDate> {
+pub fn past_retention(
+    today: NaiveDate,
+    retention_days: u32,
+    existing: &[NaiveDate],
+) -> Vec<NaiveDate> {
     let cutoff = today - Days::new(u64::from(retention_days));
-    let mut days: Vec<NaiveDate> = existing.iter().copied().filter(|day| *day < cutoff).collect();
+    let mut days: Vec<NaiveDate> = existing
+        .iter()
+        .copied()
+        .filter(|day| *day < cutoff)
+        .collect();
     days.sort();
     days
 }
@@ -132,7 +140,13 @@ pub async fn run(
 
     let default_has_rows = default_has_rows(pool).await?;
 
-    Ok(Report { dry_run, created, dropped, waiting, default_has_rows })
+    Ok(Report {
+        dry_run,
+        created,
+        dropped,
+        waiting,
+        default_has_rows,
+    })
 }
 
 /// Days that currently have a partition, read from Postgres's own catalog.
@@ -148,7 +162,10 @@ async fn existing_days(pool: &PgPool) -> anyhow::Result<Vec<NaiveDate>> {
     .await
     .context("listing raw_messages partitions")?;
 
-    Ok(names.iter().filter_map(|name| parse_partition_name(name)).collect())
+    Ok(names
+        .iter()
+        .filter_map(|name| parse_partition_name(name))
+        .collect())
 }
 
 /// `venue/step` pairs that aren't `ok` yet for `day`. The venues are whichever ones
@@ -170,7 +187,10 @@ async fn missing_steps(pool: &PgPool, day: NaiveDate) -> anyhow::Result<Vec<Stri
     .await
     .with_context(|| format!("checking day_status for {day}"))?;
 
-    Ok(rows.into_iter().map(|(venue, step)| format!("{venue}/{step}")).collect())
+    Ok(rows
+        .into_iter()
+        .map(|(venue, step)| format!("{venue}/{step}"))
+        .collect())
 }
 
 async fn create_partition(conn: &mut PgConnection, day: NaiveDate) -> anyhow::Result<()> {
@@ -217,7 +237,10 @@ mod tests {
     #[test]
     fn partition_names_round_trip() {
         assert_eq!(partition_name(d("2026-12-01")), "raw_messages_20261201");
-        assert_eq!(parse_partition_name("raw_messages_20261201"), Some(d("2026-12-01")));
+        assert_eq!(
+            parse_partition_name("raw_messages_20261201"),
+            Some(d("2026-12-01"))
+        );
         assert_eq!(parse_partition_name(DEFAULT_PARTITION), None);
         assert_eq!(parse_partition_name("raw_messages_2026120"), None);
     }
@@ -241,7 +264,12 @@ mod tests {
 
     #[test]
     fn retention_keeps_the_last_n_full_days() {
-        let existing = [d("2026-12-01"), d("2026-12-02"), d("2026-12-03"), d("2026-12-10")];
+        let existing = [
+            d("2026-12-01"),
+            d("2026-12-02"),
+            d("2026-12-03"),
+            d("2026-12-10"),
+        ];
         assert_eq!(
             past_retention(d("2026-12-10"), 7, &existing),
             vec![d("2026-12-01"), d("2026-12-02")]

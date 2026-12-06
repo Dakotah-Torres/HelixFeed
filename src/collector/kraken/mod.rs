@@ -22,7 +22,12 @@ const PRIVATE_URL: &str = "wss://uws.kraken.com/v2/private";
 
 /// The channels collected for every instrument. level3 goes last so a missing key
 /// shows up after the public feeds are already running.
-const CHANNELS: [Channel; 4] = [Channel::Trade, Channel::Book, Channel::Ticker, Channel::Level3];
+const CHANNELS: [Channel; 4] = [
+    Channel::Trade,
+    Channel::Book,
+    Channel::Ticker,
+    Channel::Level3,
+];
 
 #[derive(Debug, Clone, Copy)]
 enum Channel {
@@ -177,7 +182,11 @@ fn classify(frame: &str, our_channel: &str) -> Frame {
         peek.channel.as_deref(),
         Some("trade" | "book" | "ticker" | "level3")
     );
-    Frame { channel: peek.channel, about_instrument, ack: None }
+    Frame {
+        channel: peek.channel,
+        about_instrument,
+        ack: None,
+    }
 }
 
 #[cfg(test)]
@@ -197,7 +206,10 @@ mod tests {
 
     #[test]
     fn status_and_heartbeat_are_not() {
-        for frame in [r#"{"channel":"status","type":"update","data":[{}]}"#, r#"{"channel":"heartbeat"}"#] {
+        for frame in [
+            r#"{"channel":"status","type":"update","data":[{}]}"#,
+            r#"{"channel":"heartbeat"}"#,
+        ] {
             let f = classify(frame, "book");
             assert!(!f.about_instrument, "{frame}");
             assert!(f.ack.is_none());

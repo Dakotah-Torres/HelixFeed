@@ -5,7 +5,8 @@ futures data** from two venues. This page covers the big picture: what we collec
 program does which job, how data moves, and the storage layers. Later pages go into the
 detailed schema, each provider, and the integrity checks.
 
-> Status: **design draft**, branch `v2`. Nothing on this page is implemented yet.
+> Status: the collector (`helixfeed`, `migrate`, `partitions`) is **live on quant-node since
+> 2026-12-06**. `normalize`, `derive`, `archive` and `health` are still designs.
 
 ## Why futures, why two venues
 

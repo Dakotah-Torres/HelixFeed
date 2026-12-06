@@ -30,7 +30,12 @@ pub async fn run(
     mut shutdown: watch::Receiver<bool>,
 ) -> anyhow::Result<()> {
     let name = format!("{}/{}/{}", feed.venue(), feed.channel(), feed.instrument());
-    let pipe = Pipe { feed, tx, name, paused: AtomicBool::new(false) };
+    let pipe = Pipe {
+        feed,
+        tx,
+        name,
+        paused: AtomicBool::new(false),
+    };
     let mut backoff = Backoff::new();
 
     while !*shutdown.borrow() {
@@ -46,7 +51,8 @@ pub async fn run(
             } else {
                 warn!("{}: session {session_id} ended: {why}", pipe.name);
             }
-            pipe.event(session_id, SessionEvent::Disconnected, Some(why)).await?;
+            pipe.event(session_id, SessionEvent::Disconnected, Some(why))
+                .await?;
         }
         if *shutdown.borrow() {
             break;
@@ -73,7 +79,9 @@ struct Ended {
 
 impl Ended {
     fn because(why: impl Into<String>) -> Ended {
-        Ended { disconnected: Some(why.into()) }
+        Ended {
+            disconnected: Some(why.into()),
+        }
     }
 }
 
@@ -94,13 +102,19 @@ impl Pipe {
         shutdown: &mut watch::Receiver<bool>,
     ) -> anyhow::Result<Ended> {
         let feed = &*self.feed;
-        self.event(session_id, SessionEvent::Connecting, Some(feed.url().to_string())).await?;
+        self.event(
+            session_id,
+            SessionEvent::Connecting,
+            Some(feed.url().to_string()),
+        )
+        .await?;
 
         let subscribe = match feed.subscribe_frames().await {
             Ok(frames) => frames,
             Err(e) => {
                 warn!("{}: session {session_id}: {e:#}", self.name);
-                self.event(session_id, SessionEvent::TokenError, Some(format!("{e:#}"))).await?;
+                self.event(session_id, SessionEvent::TokenError, Some(format!("{e:#}")))
+                    .await?;
                 return Ok(Ended { disconnected: None });
             }
         };
@@ -113,10 +127,15 @@ impl Pipe {
         {
             Ok(Ok((ws, _response))) => ws,
             Ok(Err(e)) => return Ok(Ended::because(format!("connect failed: {e}"))),
-            Err(_) => return Ok(Ended::because(format!("connect timed out after {CONNECT_TIMEOUT:?}"))),
+            Err(_) => {
+                return Ok(Ended::because(format!(
+                    "connect timed out after {CONNECT_TIMEOUT:?}"
+                )))
+            }
         };
         info!("{}: session {session_id} connected", self.name);
-        self.event(session_id, SessionEvent::Connected, None).await?;
+        self.event(session_id, SessionEvent::Connected, None)
+            .await?;
 
         for frame in subscribe {
             if let Err(e) = ws.send(Message::text(frame)).await {
@@ -137,7 +156,8 @@ impl Pipe {
             let text = match next {
                 Err(_) => {
                     let detail = format!("no frame for {:?}", feed.stale_timeout());
-                    self.event(session_id, SessionEvent::StaleTimeout, Some(detail.clone())).await?;
+                    self.event(session_id, SessionEvent::StaleTimeout, Some(detail.clone()))
+                        .await?;
                     return Ok(Ended::because(detail));
                 }
                 Ok(None) => return Ok(Ended::because("stream ended")),
@@ -163,12 +183,17 @@ impl Pipe {
             let rejected = match &label.ack {
                 Some(Ack::Subscribed) => {
                     info!("{}: session {session_id} subscribed", self.name);
-                    self.event(session_id, SessionEvent::Subscribed, None).await?;
+                    self.event(session_id, SessionEvent::Subscribed, None)
+                        .await?;
                     None
                 }
                 Some(Ack::Rejected(why)) => {
-                    error!("{}: session {session_id} subscribe rejected: {why}", self.name);
-                    self.event(session_id, SessionEvent::SubscribeError, Some(why.clone())).await?;
+                    error!(
+                        "{}: session {session_id} subscribe rejected: {why}",
+                        self.name
+                    );
+                    self.event(session_id, SessionEvent::SubscribeError, Some(why.clone()))
+                        .await?;
                     Some(why.clone())
                 }
                 None => None,
@@ -181,7 +206,9 @@ impl Pipe {
                 venue: feed.venue(),
                 source: "ws",
                 channel: label.channel,
-                instrument: label.about_instrument.then(|| feed.instrument().to_string()),
+                instrument: label
+                    .about_instrument
+                    .then(|| feed.instrument().to_string()),
                 payload: text,
             }))
             .await?;
@@ -219,13 +246,19 @@ impl Pipe {
         match self.tx.try_send(row) {
             Ok(()) => {
                 if self.paused.swap(false, Ordering::Relaxed) {
-                    info!("{}: write buffer has room again, reading resumed", self.name);
+                    info!(
+                        "{}: write buffer has room again, reading resumed",
+                        self.name
+                    );
                 }
                 Ok(())
             }
             Err(mpsc::error::TrySendError::Full(row)) => {
                 if !self.paused.swap(true, Ordering::Relaxed) {
-                    warn!("{}: write buffer full, reading paused until Postgres catches up", self.name);
+                    warn!(
+                        "{}: write buffer full, reading paused until Postgres catches up",
+                        self.name
+                    );
                 }
                 self.tx.send(row).await.context("writer is gone")
             }

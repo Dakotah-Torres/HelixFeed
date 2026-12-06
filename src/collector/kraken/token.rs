@@ -37,7 +37,12 @@ impl TokenSource {
         let client = reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(10))
             .build()?;
-        Ok(TokenSource { api_key, secret, client, last_nonce: Mutex::new(0) })
+        Ok(TokenSource {
+            api_key,
+            secret,
+            client,
+            last_nonce: Mutex::new(0),
+        })
     }
 
     pub async fn fetch(&self) -> anyhow::Result<String> {

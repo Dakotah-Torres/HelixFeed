@@ -156,7 +156,9 @@ fn classify(frame: &str, our_channel: &str, symbol: &str) -> Frame {
         return Frame {
             channel: Some(our_channel.to_string()),
             about_instrument: true,
-            ack: Some(Ack::Rejected(peek.message.unwrap_or_else(|| "type: error".to_string()))),
+            ack: Some(Ack::Rejected(
+                peek.message.unwrap_or_else(|| "type: error".to_string()),
+            )),
         };
     }
 
@@ -179,12 +181,22 @@ fn classify(frame: &str, our_channel: &str, symbol: &str) -> Frame {
                     "{symbol} is missing from the {our_channel} subscriptions reply"
                 )))
             };
-            Frame { channel: peek.channel, about_instrument: ack.is_some(), ack }
+            Frame {
+                channel: peek.channel,
+                about_instrument: ack.is_some(),
+                ack,
+            }
         }
-        Some("l2_data" | "market_trades") => {
-            Frame { channel: peek.channel, about_instrument: true, ack: None }
-        }
-        _ => Frame { channel: peek.channel, about_instrument: false, ack: None },
+        Some("l2_data" | "market_trades") => Frame {
+            channel: peek.channel,
+            about_instrument: true,
+            ack: None,
+        },
+        _ => Frame {
+            channel: peek.channel,
+            about_instrument: false,
+            ack: None,
+        },
     }
 }
 
@@ -219,7 +231,12 @@ impl RestFeed for ProductPoller {
     }
 
     async fn poll(&self) -> anyhow::Result<Response> {
-        let response = self.client.get(&self.url).send().await.context("request failed")?;
+        let response = self
+            .client
+            .get(&self.url)
+            .send()
+            .await
+            .context("request failed")?;
         let status = response.status().as_u16();
         let body = response.text().await.context("reading the body failed")?;
         Ok(Response { status, body })
@@ -267,17 +284,29 @@ mod tests {
 
     #[test]
     fn data_and_heartbeats() {
-        let l2 = classify(r#"{"channel":"l2_data","sequence_num":11,"events":[]}"#, "level2", BIP);
+        let l2 = classify(
+            r#"{"channel":"l2_data","sequence_num":11,"events":[]}"#,
+            "level2",
+            BIP,
+        );
         assert!(l2.about_instrument && l2.ack.is_none());
         assert_eq!(l2.channel.as_deref(), Some("l2_data"));
 
-        let hb = classify(r#"{"channel":"heartbeats","sequence_num":20,"events":[]}"#, "level2", BIP);
+        let hb = classify(
+            r#"{"channel":"heartbeats","sequence_num":20,"events":[]}"#,
+            "level2",
+            BIP,
+        );
         assert!(!hb.about_instrument && hb.ack.is_none());
     }
 
     #[test]
     fn error_frame_is_a_rejection() {
-        let f = classify(r#"{"type":"error","message":"failure to subscribe"}"#, "market_trades", BIP);
+        let f = classify(
+            r#"{"type":"error","message":"failure to subscribe"}"#,
+            "market_trades",
+            BIP,
+        );
         match f.ack {
             Some(Ack::Rejected(why)) => assert_eq!(why, "failure to subscribe"),
             other => panic!("expected a rejection, got {other:?}"),

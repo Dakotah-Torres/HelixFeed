@@ -17,8 +17,8 @@ pub async fn connect(
     program: &str,
     max_connections: u32,
 ) -> anyhow::Result<PgPool> {
-    let password = std::env::var(DB_PASSWORD_ENV)
-        .with_context(|| format!("{DB_PASSWORD_ENV} is not set"))?;
+    let password =
+        std::env::var(DB_PASSWORD_ENV).with_context(|| format!("{DB_PASSWORD_ENV} is not set"))?;
 
     let options = PgConnectOptions::new()
         .host(&config.host)
