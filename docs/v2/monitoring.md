@@ -95,7 +95,7 @@ These come from the exporters with no code from us.
 | systemd | State of `helixfeed-v2`, `postgresql@17-v2`, the partitions timer (`node_exporter --collector.systemd`). |
 | Postgres | Up/down, connections, size of each table and partition, rows inserted per second, WAL rate, cache hit ratio, autovacuum activity. |
 
-`postgres_exporter` logs in as its own role, `monitor`, which only has the built-in
+`postgres_exporter` logs in as its own role, `prometheus`, which only has the built-in
 `pg_monitor` privileges. It can read statistics but no data.
 
 ## Dashboards
@@ -147,10 +147,8 @@ Each step works on its own, so the disk warning comes first, before any code.
 
 ## Open items
 
-1. **Where alerts go.** Grafana can send to ntfy, Telegram, Discord, Slack or email.
-   Pick one before step 1's alerts.
-2. **Install method.** Debian packages (`prometheus`, `prometheus-node-exporter`,
-   `prometheus-postgres-exporter`, Grafana's own apt repo) vs. Docker. Packages are the
-   simpler choice for one machine, and they're managed by systemd like everything else.
+1. ~~**Where alerts go.**~~ **Decided:** email, through Grafana's SMTP settings.
+2. ~~**Install method.**~~ **Decided:** Debian packages, managed by systemd like everything
+   else. The steps are in [monitoring-setup.md](monitoring-setup.md).
 3. **Which mount holds `/var/lib/postgresql`.** The disk alerts need the exact
    `mountpoint`. `df -h /var/lib/postgresql` answers it.
