@@ -149,13 +149,26 @@ tailscale serve status
 your phone with Tailscale on. The first login is `admin` / `admin`, and Grafana makes you
 pick a new password straight away.
 
-Then, in Grafana:
+Then load the data source and the HelixFeed dashboard from the repo. They're files, so
+there's nothing to click together, and a `git pull` plus the copy below updates them:
 
-1. **Connections → Data sources → Add → Prometheus**, URL `http://127.0.0.1:9090`, Save & test.
-2. **Dashboards → New → Import**, ID `1860` (Node Exporter Full), pick the Prometheus
-   data source. This is the machine dashboard until ours is built.
-3. **Alerting → Contact points:** edit the default one, set it to **Email** with your
-   address, and press **Test**. The test email must arrive before you rely on alerts.
+```bash
+sudo cp ~/helixfeed-v2/deploy/v2/grafana/datasource.yml /etc/grafana/provisioning/datasources/helixfeed.yml
+sudo cp ~/helixfeed-v2/deploy/v2/grafana/dashboards.yml /etc/grafana/provisioning/dashboards/helixfeed.yml
+sudo mkdir -p /var/lib/grafana/dashboards/helixfeed
+sudo cp ~/helixfeed-v2/deploy/v2/grafana/*.json /var/lib/grafana/dashboards/helixfeed/
+sudo systemctl restart grafana-server
+```
+
+In Grafana: **Dashboards → HelixFeed → HelixFeed**. The top row is the health check: daemon
+up, feeds down, longest silence, disk free and hours until full, and the running build.
+
+Optional, for every machine stat there is: **Dashboards → New → Import**, ID `1860` (Node
+Exporter Full), with the Prometheus data source.
+
+Email alerts come in step 10, after step 6's SMTP setup: **Alerting → Contact points**,
+set the default one to **Email** with your address, and press **Test**. The test email
+must arrive before you rely on alerts.
 
 ## 8. HelixFeed's `/metrics` (needs a deploy)
 
@@ -195,5 +208,5 @@ the role with the same name. `pg_monitor` lets it read statistics, never data.
 
 ## 10. Dashboards and alerts
 
-Import the HelixFeed dashboards from `deploy/v2/grafana/` and create the alerts in
-[monitoring.md](monitoring.md#alerts). Disk alerts first.
+Create the alerts in [monitoring.md](monitoring.md#alerts), disk alerts first. The
+dashboard is already in place from step 7.

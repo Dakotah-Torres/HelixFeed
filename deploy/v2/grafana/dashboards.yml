@@ -1,0 +1,11 @@
+# Tells Grafana to load every dashboard JSON in /var/lib/grafana/dashboards/helixfeed.
+# Installed to /etc/grafana/provisioning/dashboards/ (docs/v2/monitoring-setup.md, step 7).
+# The JSON files are the source of truth: edit them in the repo, not in Grafana.
+apiVersion: 1
+providers:
+  - name: helixfeed
+    folder: HelixFeed
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards/helixfeed

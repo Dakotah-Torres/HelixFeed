@@ -100,8 +100,9 @@ These come from the exporters with no code from us.
 
 ## Dashboards
 
-Three Grafana dashboards, stored as JSON in `deploy/v2/grafana/` so they're versioned
-with the code.
+Stored as JSON in `deploy/v2/grafana/` so they're versioned with the code, and loaded by
+Grafana's file provisioning. **Built so far:** one `HelixFeed` dashboard holding all three
+as rows (health at a glance, pipelines, machine).
 
 | Dashboard | Shows |
 |---|---|
