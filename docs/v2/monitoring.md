@@ -4,7 +4,8 @@ How to see, from anywhere on your tailnet, whether HelixFeed and quant-node are 
 and how to get told on your phone when they aren't. It replaces the planned `health`
 program in [overview.md](overview.md): alerts come from Grafana instead.
 
-> Status: **design draft**. Nothing on this page is built yet.
+> Status: `helixfeed`'s `/metrics` is **built** (checked live 2026-12-06). Prometheus, the
+> exporters and Grafana aren't installed yet.
 
 ## The pieces
 
@@ -59,15 +60,15 @@ per pipeline (14 today). Names follow Prometheus conventions: `_total` for count
 | `helixfeed_messages_total` | counter | `session.rs`, `poll.rs` | Messages received. `rate()` gives messages/s. |
 | `helixfeed_bytes_total` | counter | `session.rs`, `poll.rs` | Payload bytes. `rate()` gives the disk growth rate. |
 | `helixfeed_last_message_timestamp_seconds` | gauge | `session.rs`, `poll.rs` | When the last message arrived (heartbeats count). `time() - x` = silence. |
-| `helixfeed_connected` | gauge | `session.rs` | 1 while subscribed, 0 otherwise. |
+| `helixfeed_connected` | gauge | `session.rs`, `poll.rs` | 1 while subscribed (REST: while the poller runs), 0 otherwise. |
 | `helixfeed_session_events_total` (+ `event`) | counter | `session.rs`, `poll.rs` | Same events as the table, as counts: reconnects, stale timeouts, poll errors. |
 | `helixfeed_buffer_used` | gauge | `session.rs` | Rows waiting in the channel for the writer. |
 | `helixfeed_buffer_capacity` | gauge | startup | `buffer_messages`, so the dashboard can show %. |
-| `helixfeed_rows_written_total` | counter | `writer.rs` | Rows committed. Should track `messages_total`. |
+| `helixfeed_rows_written_total` | counter | `writer.rs` | Raw and session-event rows committed. Tracks `messages_total` plus a few events. |
 | `helixfeed_write_batch_seconds` | histogram | `writer.rs` | Time per INSERT transaction. Slow = Postgres struggling. |
 | `helixfeed_write_batch_rows` | histogram | `writer.rs` | Rows per batch. Near 1000 = the writer is barely keeping up. |
 | `helixfeed_write_retries_total` | counter | `writer.rs` | Failed batch inserts (retried, never dropped). |
-| `helixfeed_build_info` (+ `version`, `git_sha`) | gauge = 1 | startup | Which build is running. Pairs with CI deploys. |
+| `helixfeed_build_info` (+ `version`, `git_sha`) | gauge = 1 | startup | Which build is running. `git_sha` is stamped by `build.rs`. Pairs with CI deploys. |
 
 **Where the code goes:** one new module, `collector/metrics.rs`, owns every metric name
 and the HTTP listener. `session.rs`, `poll.rs` and `writer.rs` only call its functions,

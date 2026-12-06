@@ -2,9 +2,11 @@
 //! in batches. It never drops a row: if Postgres fails, it retries the same batch until
 //! it works, and the pipeline's channel holds new rows in memory meanwhile.
 
+use super::metrics::PipelineMetrics;
 use super::{day_of, Backoff};
 use anyhow::Context;
 use sqlx::PgPool;
+use std::time::Instant;
 use tokio::sync::mpsc;
 use tracing::{info, warn};
 
@@ -58,6 +60,17 @@ pub enum SessionEvent {
 }
 
 impl SessionEvent {
+    pub const ALL: [SessionEvent; 8] = [
+        SessionEvent::Connecting,
+        SessionEvent::Connected,
+        SessionEvent::Subscribed,
+        SessionEvent::SubscribeError,
+        SessionEvent::StaleTimeout,
+        SessionEvent::Disconnected,
+        SessionEvent::TokenError,
+        SessionEvent::PollError,
+    ];
+
     pub fn as_str(self) -> &'static str {
         match self {
             SessionEvent::Connecting => "connecting",
@@ -74,7 +87,12 @@ impl SessionEvent {
 
 /// Runs until every sender for `rx` is dropped (the pipeline stopped) and the channel is
 /// empty, so a clean shutdown flushes everything.
-pub async fn run(pool: PgPool, mut rx: mpsc::Receiver<Row>, name: String) {
+pub async fn run(
+    pool: PgPool,
+    mut rx: mpsc::Receiver<Row>,
+    name: String,
+    metrics: PipelineMetrics,
+) {
     let mut batch = Vec::with_capacity(MAX_BATCH);
     let mut written: u64 = 0;
 
@@ -93,9 +111,14 @@ pub async fn run(pool: PgPool, mut rx: mpsc::Receiver<Row>, name: String) {
         let columns = Columns::from_rows(batch.drain(..));
         let mut backoff = Backoff::new();
         loop {
+            let started = Instant::now();
             match insert(&pool, &columns).await {
-                Ok(()) => break,
+                Ok(()) => {
+                    metrics.batch_written(rows, started.elapsed());
+                    break;
+                }
                 Err(e) => {
+                    metrics.write_retry();
                     let wait = backoff.wait();
                     warn!(
                         "{name}: insert of {rows} rows failed, retrying in {wait:?} ({} more queued): {e:#}",
@@ -232,5 +255,31 @@ impl EventColumns {
         self.instrument.push(e.instrument);
         self.event.push(e.event.as_str());
         self.detail.push(e.detail);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `ALL` feeds the per-event metrics. The match has no `_` arm, so a new variant
+    /// stops this from compiling: that's the reminder to add it to `ALL` as well.
+    #[test]
+    fn all_lists_every_event() {
+        for event in SessionEvent::ALL {
+            match event {
+                SessionEvent::Connecting
+                | SessionEvent::Connected
+                | SessionEvent::Subscribed
+                | SessionEvent::SubscribeError
+                | SessionEvent::StaleTimeout
+                | SessionEvent::Disconnected
+                | SessionEvent::TokenError
+                | SessionEvent::PollError => {}
+            }
+        }
+        let names: std::collections::HashSet<_> =
+            SessionEvent::ALL.iter().map(|e| e.as_str()).collect();
+        assert_eq!(names.len(), SessionEvent::ALL.len(), "duplicate in ALL");
     }
 }

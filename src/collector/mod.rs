@@ -57,16 +57,30 @@ pub async fn run(
     for provider in &providers {
         for feed in provider.ws_feeds() {
             let name = format!("{}/{}/{}", feed.venue(), feed.channel(), feed.instrument());
+            let metrics = pipeline_metrics(feed.venue(), feed.channel(), feed.instrument(), config);
             let (tx, rx) = mpsc::channel(config.buffer_messages);
-            writers.spawn(writer::run(pool.clone(), rx, name.clone()));
-            pipelines.spawn(session::run(feed, pool.clone(), tx, shutdown_rx.clone()));
+            writers.spawn(writer::run(pool.clone(), rx, name.clone(), metrics.clone()));
+            pipelines.spawn(session::run(
+                feed,
+                pool.clone(),
+                tx,
+                shutdown_rx.clone(),
+                metrics,
+            ));
             info!("{name}: started");
         }
         for feed in provider.rest_feeds() {
             let name = format!("{}/{}/{}", feed.venue(), feed.channel(), feed.instrument());
+            let metrics = pipeline_metrics(feed.venue(), feed.channel(), feed.instrument(), config);
             let (tx, rx) = mpsc::channel(config.buffer_messages);
-            writers.spawn(writer::run(pool.clone(), rx, name.clone()));
-            pipelines.spawn(poll::run(feed, pool.clone(), tx, shutdown_rx.clone()));
+            writers.spawn(writer::run(pool.clone(), rx, name.clone(), metrics.clone()));
+            pipelines.spawn(poll::run(
+                feed,
+                pool.clone(),
+                tx,
+                shutdown_rx.clone(),
+                metrics,
+            ));
             info!("{name}: started");
         }
     }
@@ -110,6 +124,16 @@ pub async fn run(
         Some(e) => Err(e),
         None => Ok(()),
     }
+}
+
+/// One set of handles per pipeline, shared by its session (or poller) and its writer.
+fn pipeline_metrics(
+    venue: &'static str,
+    channel: &str,
+    instrument: &str,
+    config: &HelixfeedConfig,
+) -> metrics::PipelineMetrics {
+    metrics::PipelineMetrics::new(venue, channel, instrument, config.buffer_messages)
 }
 
 /// One id per connection attempt (or poller start). Retries while Postgres is down: without an id there's

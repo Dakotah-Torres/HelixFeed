@@ -20,10 +20,11 @@ pub async fn run(
     pool: PgPool,
     tx: mpsc::Sender<Row>,
     mut shutdown: watch::Receiver<bool>,
+    metrics: PipelineMetrics,
 ) -> anyhow::Result<()> {
     let poller = Poller {
         name: format!("{}/{}/{}", feed.venue(), feed.channel(), feed.instrument()),
-        metrics: PipelineMetrics::new(feed.venue(), feed.channel(), feed.instrument()),
+        metrics,
         feed,
         tx,
     };
@@ -39,6 +40,8 @@ pub async fn run(
     poller
         .event(session_id, SessionEvent::Connected, Some(detail))
         .await?;
+
+    poller.metrics.connected(true);
 
     // The first tick fires immediately. If a poll runs long, the next one waits a full
     // interval instead of firing twice to catch up.
@@ -88,6 +91,7 @@ pub async fn run(
         }
     }
 
+    poller.metrics.connected(false);
     poller
         .event(
             session_id,
@@ -114,6 +118,7 @@ impl Poller {
         event: SessionEvent,
         detail: Option<String>,
     ) -> anyhow::Result<()> {
+        self.metrics.event(event);
         self.send(Row::Event(EventRow {
             session_id,
             ts_ns: now_ns(),

@@ -29,10 +29,11 @@ pub async fn run(
     pool: PgPool,
     tx: mpsc::Sender<Row>,
     mut shutdown: watch::Receiver<bool>,
+    metrics: PipelineMetrics,
 ) -> anyhow::Result<()> {
     let name = format!("{}/{}/{}", feed.venue(), feed.channel(), feed.instrument());
     let pipe = Pipe {
-        metrics: PipelineMetrics::new(feed.venue(), feed.channel(), feed.instrument()),
+        metrics,
         feed,
         tx,
         name,
@@ -46,6 +47,7 @@ pub async fn run(
         };
         let started = Instant::now();
         let ended = pipe.session(session_id, &mut shutdown).await?;
+        pipe.metrics.connected(false);
 
         if let Some(why) = ended.disconnected {
             if *shutdown.borrow() {
@@ -187,6 +189,7 @@ impl Pipe {
             let rejected = match &label.ack {
                 Some(Ack::Subscribed) => {
                     info!("{}: session {session_id} subscribed", self.name);
+                    self.metrics.connected(true);
                     self.event(session_id, SessionEvent::Subscribed, None)
                         .await?;
                     None
@@ -230,6 +233,7 @@ impl Pipe {
         event: SessionEvent,
         detail: Option<String>,
     ) -> anyhow::Result<()> {
+        self.metrics.event(event);
         self.send(Row::Event(EventRow {
             session_id,
             ts_ns: now_ns(),
@@ -247,6 +251,8 @@ impl Pipe {
     /// this waits, which stops reading the socket. That's logged, because a long wait
     /// ends in a stale timeout or the exchange dropping us.
     async fn send(&self, row: Row) -> anyhow::Result<()> {
+        self.metrics
+            .buffer_used(self.tx.max_capacity() - self.tx.capacity());
         match self.tx.try_send(row) {
             Ok(()) => {
                 if self.paused.swap(false, Ordering::Relaxed) {
