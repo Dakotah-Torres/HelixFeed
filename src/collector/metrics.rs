@@ -3,7 +3,7 @@
 //! methods and never touch the `metrics` crate. docs/v2/monitoring.md says what each
 //! metric means.
 
-use metrics::{counter, Counter};
+use metrics::{counter, gauge, Counter, Gauge};
 use metrics_exporter_prometheus::PrometheusBuilder;
 use std::net::SocketAddr;
 use tracing::{error, info};
@@ -34,6 +34,10 @@ pub fn install(listen: &str) {
 pub struct PipelineMetrics {
     /// `helixfeed_bytes_total`: payload bytes received.
     bytes: Counter,
+    /// `helixfeed_messages_total`: messages received, heartbeats and acks included.
+    messages: Counter,
+    /// `helixfeed_last_message_timestamp_seconds`: when the last message arrived (Unix seconds).
+    last_message: Gauge,
 }
 
 impl PipelineMetrics {
@@ -47,11 +51,15 @@ impl PipelineMetrics {
         ];
         PipelineMetrics {
             bytes: counter!("helixfeed_bytes_total", &labels),
+            messages: counter!("helixfeed_messages_total", &labels),
+            last_message: gauge!("helixfeed_last_message_timestamp_seconds", &labels),
         }
     }
 
     /// Call once for every message received, right after it's read.
-    pub fn message(&self, bytes: usize, _recv_ns: i64) {
+    pub fn message(&self, bytes: usize, recv_ns: i64) {
         self.bytes.increment(bytes as u64);
+        self.messages.increment(1);
+        self.last_message.set(recv_ns as f64 / 1e9);
     }
 }
